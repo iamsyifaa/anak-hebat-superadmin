@@ -14,7 +14,18 @@ import SuccessModal from "@/components/ui/Modal/SuccessModal";
 import TableEditButton from "@/components/common/DataTable/TableEditButton";
 import TableToolbar from "@/components/common/DataTable/TableToolbar";
 import CreateSchoolForm from "./CreateSchoolForm";
-import EditSchoolNameForm from "./EditSchoolNameForm";
+import EditSchoolForm from "./EditSchoolForm";
+
+// Sekolah lama punya kecamatan/kabupaten null: tandai "Belum diisi", jangan
+// tampilkan kosong atau teks "null".
+function NotFilled({ value }: { value?: string }) {
+  if (value) return <span>{value}</span>;
+  return (
+    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
+      Belum diisi
+    </span>
+  );
+}
 
 function SchoolDataTable() {
   const dispatch = useDispatch<AppDispatch>();
@@ -59,6 +70,14 @@ function SchoolDataTable() {
     {
       name: "Kepala Sekolah",
       selector: (row: School) => row.headmasterName ?? "-",
+    },
+    {
+      name: "Kecamatan",
+      cell: (row: School) => <NotFilled value={row.kecamatan} />,
+    },
+    {
+      name: "Kabupaten/Kota",
+      cell: (row: School) => <NotFilled value={row.kabupaten} />,
     },
     { name: "Guru", selector: (row: School) => row.totalTeachers },
     { name: "Siswa", selector: (row: School) => row.totalStudents },
@@ -117,8 +136,8 @@ function SchoolDataTable() {
       )}
 
       {modal === "edit" && editing && (
-        <EditModal title="Edit Nama Sekolah" onClose={() => setModal(null)}>
-          <EditSchoolNameForm
+        <EditModal title="Edit Sekolah" onClose={() => setModal(null)}>
+          <EditSchoolForm
             school={editing}
             onSuccess={() => {
               setModal("success");

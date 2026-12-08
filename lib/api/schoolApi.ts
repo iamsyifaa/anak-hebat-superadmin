@@ -1,7 +1,11 @@
 import { envConfig } from "@/lib/config/envConfig";
 import { apiRequest, apiRequestAll, type ApiResult } from "@/lib/api/client";
 import { asRec, pick, toNum, toStr, type Rec } from "@/lib/api/mappers";
-import type { CreateSchoolInput, School } from "@/lib/types/schoolType";
+import type {
+  CreateSchoolInput,
+  School,
+  UpdateSchoolInput,
+} from "@/lib/types/schoolType";
 import {
   mockGetSchoolList,
   mockStoreSchool,
@@ -10,8 +14,9 @@ import {
 } from "./mockData";
 
 // Endpoint backend (khusus super admin): GET/POST /schools, GET /schools/{id},
-// dan PATCH /schools/{id} (Contract v1.3, hanya field name; field lain 422
-// protected_field). Tidak ada DELETE sekolah.
+// dan PATCH /schools/{id}. PATCH hanya menerima name, kecamatan, dan kabupaten
+// (Tugas FE v1.7, DRAF); field lain (mis. address) membuat seluruh request
+// ditolak 422 protected_field. Tidak ada DELETE sekolah.
 const ENDPOINT = "/schools";
 
 export interface ListParams {
@@ -27,6 +32,8 @@ const mapSchool = (
   id: toStr(raw.id),
   name: toStr(raw.name),
   address: toStr(raw.address) || undefined,
+  kecamatan: toStr(raw.kecamatan) || undefined,
+  kabupaten: toStr(raw.kabupaten) || undefined,
   logo: toStr(raw.logo) || undefined,
   headmasterName: headmaster?.name,
   headmasterAccountId: headmaster?.id,
@@ -88,7 +95,14 @@ export const storeSchoolApi = async (
 ): Promise<ApiResult<School>> => {
   if (envConfig.useMockApi) {
     return unwrapMock(
-      await mockStoreSchool(input.name, "SD", input.address ?? "", undefined),
+      await mockStoreSchool(
+        input.name,
+        "SD",
+        input.address ?? "",
+        undefined,
+        input.kecamatan,
+        input.kabupaten,
+      ),
     );
   }
 
@@ -97,11 +111,15 @@ export const storeSchoolApi = async (
   let body: Record<string, unknown> | FormData = {
     name: input.name,
     address: input.address || undefined,
+    kecamatan: input.kecamatan?.trim() || undefined,
+    kabupaten: input.kabupaten?.trim() || undefined,
   };
   if (input.logo) {
     const form = new FormData();
     form.append("name", input.name);
     if (input.address) form.append("address", input.address);
+    if (input.kecamatan?.trim()) form.append("kecamatan", input.kecamatan.trim());
+    if (input.kabupaten?.trim()) form.append("kabupaten", input.kabupaten.trim());
     form.append("logo", input.logo);
     body = form;
   }
@@ -112,16 +130,26 @@ export const storeSchoolApi = async (
   return { data: mapSchool(asRec(data)) };
 };
 
-export const updateSchoolNameApi = async (
+// PATCH hanya mengirim field yang diubah, dan hanya name/kecamatan/kabupaten
+// (BUKAN seluruh isi form: address dkk membuat request ditolak 422
+// protected_field). Mengosongkan kecamatan/kabupaten dikirim sebagai null
+// supaya nilainya terhapus.
+export const updateSchoolApi = async (
   id: string,
-  name: string,
+  input: UpdateSchoolInput,
 ): Promise<ApiResult<School>> => {
-  if (envConfig.useMockApi) return unwrapMock(await mockUpdateSchool(id, name));
+  if (envConfig.useMockApi) {
+    return unwrapMock(await mockUpdateSchool(id, input));
+  }
 
-  // Hanya kirim name. Alamat dan field lain ditolak backend (422).
+  const body: Record<string, string | null> = {};
+  if (input.name !== undefined) body.name = input.name;
+  if (input.kecamatan !== undefined) body.kecamatan = input.kecamatan.trim() || null;
+  if (input.kabupaten !== undefined) body.kabupaten = input.kabupaten.trim() || null;
+
   const { data } = await apiRequest<unknown>(`${ENDPOINT}/${id}`, {
     method: "PATCH",
-    body: { name },
+    body,
   });
   return { data: mapSchool(asRec(data)) };
 };

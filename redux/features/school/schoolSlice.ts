@@ -1,9 +1,13 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { School, CreateSchoolInput } from "@/lib/types/schoolType";
+import {
+  School,
+  CreateSchoolInput,
+  UpdateSchoolInput,
+} from "@/lib/types/schoolType";
 import {
   getSchoolListApi,
   storeSchoolApi,
-  updateSchoolNameApi,
+  updateSchoolApi,
   type ListParams,
 } from "@/lib/api/schoolApi";
 
@@ -32,10 +36,11 @@ export const storeSchool = createAsyncThunk(
   (input: CreateSchoolInput) => storeSchoolApi(input),
 );
 
-// PATCH /schools/{id}: hanya nama. Tidak ada hapus sekolah.
-export const updateSchoolName = createAsyncThunk(
-  "school/updateSchoolName",
-  ({ id, name }: { id: string; name: string }) => updateSchoolNameApi(id, name),
+// PATCH /schools/{id}: name, kecamatan, kabupaten. Tidak ada hapus sekolah.
+export const updateSchool = createAsyncThunk(
+  "school/updateSchool",
+  ({ id, ...input }: { id: string } & UpdateSchoolInput) =>
+    updateSchoolApi(id, input),
 );
 
 const schoolSlice = createSlice({
@@ -73,14 +78,14 @@ const schoolSlice = createSlice({
         state.loading = false;
         state.error = action.error.message || "Gagal menambahkan sekolah.";
       })
-      .addCase(updateSchoolName.pending, (state) => {
+      .addCase(updateSchool.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
-      .addCase(updateSchoolName.fulfilled, (state) => {
+      .addCase(updateSchool.fulfilled, (state) => {
         state.loading = false;
       })
-      .addCase(updateSchoolName.rejected, (state, action) => {
+      .addCase(updateSchool.rejected, (state, action) => {
         state.loading = false;
         state.error = action.error.message || "Gagal memperbarui sekolah.";
       });

@@ -17,13 +17,15 @@ interface Props {
 }
 
 // Requirement doc bagian 2: cuma Super Admin yang bisa bikin sekolah baru.
-// Backend (POST /schools) hanya menyimpan nama (unik) dan alamat. Kepala
+// Backend (POST /schools) menyimpan nama (unik), alamat, kecamatan, dan kabupaten. Kepala
 // sekolah ditugaskan lewat halaman Akun Kepala Sekolah (POST /headmasters).
 function CreateSchoolForm({ onSuccess }: Props) {
   const dispatch = useDispatch<AppDispatch>();
   const { loading, error } = useSelector((state: RootState) => state.school);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
+  const [kecamatan, setKecamatan] = useState("");
+  const [kabupaten, setKabupaten] = useState("");
   const [logo, setLogo] = useState<File | null>(null);
 
   // Kalau ada pesan error yang ketinggalan dari percobaan simpan
@@ -35,7 +37,7 @@ function CreateSchoolForm({ onSuccess }: Props) {
   const handleSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
     dispatch(clearSchoolMessage());
-    const result = await dispatch(storeSchool({ name, address, logo }));
+    const result = await dispatch(storeSchool({ name, address, kecamatan, kabupaten, logo }));
     if (storeSchool.fulfilled.match(result)) onSuccess();
   };
 
@@ -64,6 +66,29 @@ function CreateSchoolForm({ onSuccess }: Props) {
         required={false}
         onChange={(event) => setAddress(event.target.value)}
       />
+      <TextInput
+        id="school-kecamatan"
+        name="kecamatan"
+        label="Kecamatan (opsional)"
+        placeholder="Mis. Lembang"
+        value={kecamatan}
+        required={false}
+        onChange={(event) => setKecamatan(event.target.value)}
+      />
+      <TextInput
+        id="school-kabupaten"
+        name="kabupaten"
+        label="Kabupaten/Kota (opsional)"
+        placeholder="Mis. Kabupaten Bandung Barat"
+        value={kabupaten}
+        required={false}
+        onChange={(event) => setKabupaten(event.target.value)}
+      />
+      <p className="text-xs font-semibold text-slate-500">
+        Tulis kabupaten/kota lengkap dengan jenisnya, mis. &quot;Kabupaten
+        Bandung&quot; atau &quot;Kota Bandung&quot;. Keduanya dicetak di kartu
+        QR siswa dan bisa diperbaiki nanti.
+      </p>
       <ImageInput onChange={setLogo} />
       <p className="text-xs font-semibold text-slate-500">
         Logo hanya bisa ditentukan saat sekolah dibuat dan tidak bisa diganti

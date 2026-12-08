@@ -93,6 +93,8 @@ export async function mockStoreSchool(
   level: "SD" | "TK",
   address: string,
   headmasterAccountId?: string,
+  kecamatan?: string,
+  kabupaten?: string,
 ) {
   await delay();
   const newSchool: School = {
@@ -100,6 +102,8 @@ export async function mockStoreSchool(
     name,
     level,
     address,
+    kecamatan: kecamatan?.trim() || undefined,
+    kabupaten: kabupaten?.trim() || undefined,
     totalTeachers: 0,
     totalStudents: 0,
     createdAt: new Date().toISOString(),
@@ -127,14 +131,24 @@ export async function mockStoreSchool(
   };
 }
 
-export async function mockUpdateSchool(id: string, name: string) {
+export async function mockUpdateSchool(
+  id: string,
+  input: { name?: string; kecamatan?: string; kabupaten?: string },
+) {
   await delay();
   const school = MOCK_SCHOOLS.find((s) => s.id === id);
   if (school) {
-    school.name = name;
-    MOCK_ACCOUNTS.filter((a) => a.schoolId === id).forEach((a) => {
-      a.schoolName = name;
-    });
+    const { name } = input;
+    if (name !== undefined) {
+      school.name = name;
+      MOCK_ACCOUNTS.filter((a) => a.schoolId === id).forEach((a) => {
+        a.schoolName = name;
+      });
+    }
+    if (input.kecamatan !== undefined)
+      school.kecamatan = input.kecamatan.trim() || undefined;
+    if (input.kabupaten !== undefined)
+      school.kabupaten = input.kabupaten.trim() || undefined;
   }
   return {
     code: 200,
