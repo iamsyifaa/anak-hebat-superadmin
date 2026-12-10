@@ -9,6 +9,7 @@ import {
   HiOutlineUsers,
   HiOutlineArrowRightOnRectangle,
   HiOutlineShieldCheck,
+  HiOutlineSparkles,
 } from "react-icons/hi2";
 import { RootState } from "@/redux/store";
 
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: HiOutlineSquares2X2 },
   { label: "Akun Sekolah", href: "/schools", icon: HiOutlineBuildingLibrary },
   { label: "Akun Kepala Sekolah", href: "/accounts", icon: HiOutlineUsers },
+  { label: "Kelola Premium", href: "/premium", icon: HiOutlineSparkles },
 ];
 
 interface Props {

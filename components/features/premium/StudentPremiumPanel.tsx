@@ -1,0 +1,158 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { getErrorMessage } from "@/lib/api/client";
+import {
+  BULK_MAX,
+  bulkStudentPremiumApi,
+  setStudentPremiumApi,
+} from "@/lib/api/premiumApi";
+import EditModal from "@/components/ui/Modal/EditModal";
+import DeleteModal from "@/components/ui/Modal/DeleteModal";
+import OutlineButton from "@/components/ui/Button/OutlineButton";
+import PrimaryButton from "@/components/ui/Button/PrimaryButton";
+import ErrorAlert from "@/components/ui/Alert/ErrorAlert";
+import { formatJakartaDate } from "@/lib/utils/premiumDate";
+import PremiumUntilForm from "./PremiumUntilForm";
+
+// Premium tingkat siswa, satu atau banyak sekaligus (maks 200 per permintaan,
+// atomik: satu id tidak ada = 422 dan tidak ada yang berubah). Siswa dipilih
+// lewat ID karena belum ada kontrak daftar siswa untuk Super Admin.
+function StudentPremiumPanel() {
+  const [raw, setRaw] = useState("");
+  const [modal, setModal] = useState<"edit" | "revoke" | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  const { ids, invalid } = useMemo(() => {
+    const tokens = raw.split(/[\s,;]+/).filter(Boolean);
+    const valid = new Set<number>();
+    const bad: string[] = [];
+    tokens.forEach((token) => {
+      if (/^\d+$/.test(token)) valid.add(Number(token));
+      else bad.push(token);
+    });
+    return { ids: [...valid], invalid: bad };
+  }, [raw]);
+
+  const problem =
+    invalid.length > 0
+      ? `ID tidak valid: ${invalid.slice(0, 3).join(", ")}${invalid.length > 3 ? ", ..." : ""}`
+      : ids.length > BULK_MAX
+        ? `Maksimal ${BULK_MAX} siswa per permintaan (sekarang ${ids.length}).`
+        : null;
+  const canSubmit = ids.length >= 1 && !problem;
+
+  const run = async (value: string | null) => {
+    if (!canSubmit) return;
+    setLoading(true);
+    setError(null);
+    try {
+      if (ids.length === 1) {
+        const res = await setStudentPremiumApi(String(ids[0]), value);
+        setResult(
+          res.isPremium
+            ? `Siswa ${ids[0]}: premium sampai ${formatJakartaDate(res.effectivePremiumUntil)} (masa berlaku efektif dari semua tingkat).`
+            : `Siswa ${ids[0]}: tersimpan, tetapi saat ini non-premium (tidak ada tingkat yang aktif).`,
+        );
+      } else {
+        const { data } = await bulkStudentPremiumApi(ids, value);
+        setResult(
+          `${data.updated} siswa diperbarui, ${data.unchanged} tidak berubah.`,
+        );
+      }
+      setModal(null);
+    } catch (err) {
+      setError(getErrorMessage(err, "Gagal menyimpan premium siswa."));
+      setModal((current) => (current === "revoke" ? null : current));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label
+          htmlFor="premium-student-ids"
+          className="block text-[10px] font-black uppercase tracking-wider text-[#203A5B] sm:text-xs"
+        >
+          ID siswa (1 sampai {BULK_MAX})
+        </label>
+        <textarea
+          id="premium-student-ids"
+          value={raw}
+          onChange={(event) => {
+            setRaw(event.target.value);
+            setResult(null);
+          }}
+          rows={4}
+          placeholder="Pisahkan dengan koma, spasi, atau baris baru. Contoh: 101, 102, 103"
+          className="mt-1.5 w-full rounded-xl border-2 border-slate-200 bg-white px-3.5 py-3 text-sm font-semibold text-[#203A5B] outline-none transition-all placeholder:text-slate-400 focus:border-[#203A5B] focus:ring-4 focus:ring-[#203A5B]/20"
+        />
+        <p
+          className={`mt-1.5 text-xs font-semibold ${problem ? "text-rose-600" : "text-slate-500"}`}
+        >
+          {problem ?? `${ids.length} siswa dipilih.`}
+        </p>
+      </div>
+
+      {error && modal === null && (
+        <ErrorAlert message={error} onClose={() => setError(null)} />
+      )}
+      {result && (
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+          {result}
+        </p>
+      )}
+
+      <div className="flex gap-3">
+        <PrimaryButton
+          label="Atur Premium"
+          fullWidth={false}
+          disabled={!canSubmit}
+          onClick={() => {
+            setError(null);
+            setModal("edit");
+          }}
+        />
+        <div className="w-40">
+          <OutlineButton
+            label="Cabut"
+            disabled={!canSubmit}
+            onClick={() => {
+              setError(null);
+              setModal("revoke");
+            }}
+          />
+        </div>
+      </div>
+
+      {modal === "edit" && (
+        <EditModal
+          title={`Premium ${ids.length} siswa`}
+          onClose={() => setModal(null)}
+        >
+          <PremiumUntilForm
+            loading={loading}
+            error={error}
+            onDismissError={() => setError(null)}
+            onSubmit={(value) => void run(value)}
+          />
+        </EditModal>
+      )}
+      {modal === "revoke" && (
+        <DeleteModal
+          title="Cabut premium siswa?"
+          description={`Premium tingkat siswa untuk ${ids.length} siswa dihapus. Mereka tetap premium bila tingkat kelas atau sekolahnya masih aktif.`}
+          loading={loading}
+          onClose={() => setModal(null)}
+          onConfirm={() => void run(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default StudentPremiumPanel;
