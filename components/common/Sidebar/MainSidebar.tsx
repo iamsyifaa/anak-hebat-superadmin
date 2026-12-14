@@ -10,6 +10,7 @@ import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineShieldCheck,
   HiOutlineSparkles,
+  HiOutlineBanknotes,
 } from "react-icons/hi2";
 import { RootState } from "@/redux/store";
 
@@ -21,6 +22,7 @@ const NAV_ITEMS = [
   { label: "Akun Sekolah", href: "/schools", icon: HiOutlineBuildingLibrary },
   { label: "Akun Kepala Sekolah", href: "/accounts", icon: HiOutlineUsers },
   { label: "Kelola Premium", href: "/premium", icon: HiOutlineSparkles },
+  { label: "Pembayaran", href: "/payments", icon: HiOutlineBanknotes },
 ];
 
 interface Props {

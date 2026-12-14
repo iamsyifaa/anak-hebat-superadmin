@@ -7,6 +7,7 @@ import {
   HiOutlineBuildingLibrary,
   HiOutlineUsers,
   HiOutlineSparkles,
+  HiOutlineBanknotes,
   HiOutlineArrowRightOnRectangle,
 } from "react-icons/hi2";
 
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
   { label: "Sekolah", href: "/schools", icon: HiOutlineBuildingLibrary },
   { label: "Kepsek", href: "/accounts", icon: HiOutlineUsers },
   { label: "Premium", href: "/premium", icon: HiOutlineSparkles },
+  { label: "Bayar", href: "/payments", icon: HiOutlineBanknotes },
 ];
 
 interface Props {

@@ -18,8 +18,13 @@ import PremiumUntilForm from "./PremiumUntilForm";
 // Premium tingkat siswa, satu atau banyak sekaligus (maks 200 per permintaan,
 // atomik: satu id tidak ada = 422 dan tidak ada yang berubah). Siswa dipilih
 // lewat ID karena belum ada kontrak daftar siswa untuk Super Admin.
-function StudentPremiumPanel() {
-  const [raw, setRaw] = useState("");
+interface Props {
+  // ID awal (mis. dari daftar pesanan); hanya angka yang dipakai.
+  initialIds?: string;
+}
+
+function StudentPremiumPanel({ initialIds = "" }: Props) {
+  const [raw, setRaw] = useState(initialIds);
   const [modal, setModal] = useState<"edit" | "revoke" | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

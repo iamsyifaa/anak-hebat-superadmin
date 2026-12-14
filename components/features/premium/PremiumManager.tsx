@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import MainCard from "@/components/ui/Card/MainCard";
 import MainSelect from "@/components/ui/Select/MainSelect";
 import ErrorAlert from "@/components/ui/Alert/ErrorAlert";
@@ -20,7 +21,12 @@ const TABS: { id: PremiumLevel; label: string }[] = [
 // Siswa premium bila SALAH SATU tingkat (siswa, kelas, sekolah) masih aktif.
 // Premium kelas berlaku untuk rombel pada tahun ajarannya.
 function PremiumManager() {
-  const [tab, setTab] = useState<PremiumLevel>("school");
+  // Dari daftar pesanan (refund manual): /premium?tab=student&student_id=ID.
+  const params = useSearchParams();
+  const initialStudentId = params.get("student_id") ?? "";
+  const [tab, setTab] = useState<PremiumLevel>(
+    params.get("tab") === "student" ? "student" : "school",
+  );
   const [schools, setSchools] = useState<
     { id: string; name: string; premiumUntil: string | null }[]
   >([]);
@@ -95,7 +101,9 @@ function PremiumManager() {
         {tab === "rombel" && schoolId && (
           <RombelPremiumPanel key={schoolId} schoolId={schoolId} />
         )}
-        {tab === "student" && <StudentPremiumPanel />}
+        {tab === "student" && (
+          <StudentPremiumPanel initialIds={initialStudentId} />
+        )}
       </div>
     </MainCard>
   );
