@@ -34,7 +34,7 @@ function ImageInput({ label = "Logo (opsional)", onChange }: ImageInputProps) {
 
   return (
     <div>
-      <label className="block text-xs font-black uppercase tracking-wider text-primary-900">
+      <label className="block text-xs font-black uppercase tracking-wider text-[#203A5B]">
         {label}
       </label>
       <input
@@ -42,9 +42,9 @@ function ImageInput({ label = "Logo (opsional)", onChange }: ImageInputProps) {
         type="file"
         accept={IMAGE_ACCEPT}
         onChange={handleChange}
-        className="mt-2 block w-full text-xs font-semibold text-primary-900 file:mr-3 file:rounded-xl file:border-0 file:bg-primary-500 file:px-4 file:py-2.5 file:text-xs file:font-black file:text-white hover:file:bg-primary-600"
+        className="mt-2 block w-full text-xs font-semibold text-[#203A5B] file:mr-3 file:rounded-xl file:border-0 file:bg-[#203A5B] file:px-4 file:py-2.5 file:text-xs file:font-black file:text-white hover:file:bg-[#162d47]"
       />
-      <p className="mt-1 text-xs font-semibold text-primary-900/55">
+      <p className="mt-1 text-xs font-semibold text-[#203A5B]/55">
         JPG, PNG, atau WebP. Maks. 2 MB.
       </p>
       {fileName && (

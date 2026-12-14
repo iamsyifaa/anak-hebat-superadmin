@@ -94,6 +94,7 @@ const fallbackMessage = (status: number) => {
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
+  // JSON (objek biasa) atau FormData untuk unggah berkas.
   body?: unknown;
   query?: Record<string, string | number | undefined | null>;
   // Token eksplisit, dipakai tepat setelah login sebelum token disimpan.
@@ -129,17 +130,41 @@ export async function apiRequest<T>(
   const url = `${envConfig.apiBaseUrl}${path}${queryString ? `?${queryString}` : ""}`;
 
   const accessToken = token ?? getAccessToken();
-  // Kegagalan jaringan sengaja dibiarkan sebagai TypeError dari fetch —
-  // alur offline (PWA) mengandalkan itu untuk mendeteksi "sedang offline".
-  const response = await fetch(url, {
-    method,
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  // FormData (unggah logo, berkas import): biarkan browser mengisi
+  // Content-Type beserta boundary-nya; jangan di-JSON.stringify.
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined && !isForm
+          ? { "Content-Type": "application/json" }
+          : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body:
+        body === undefined
+          ? undefined
+          : isForm
+            ? (body as FormData)
+            : JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw new ApiError(
+        0,
+        "request_timeout",
+        "Server belum merespons. Coba lagi sebentar lagi.",
+      );
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 
   // Body bisa kosong atau bukan JSON (mis. 204, atau error dari proxy).
   const raw = await response.text();
@@ -178,6 +203,50 @@ export async function apiRequest<T>(
     data: (json.data !== undefined ? json.data : json) as T,
     meta: json.meta as ApiMeta | undefined,
   };
+}
+
+// Unduh berkas terproteksi (mis. template import .xlsx): <a href> tidak membawa
+// Authorization, jadi ambil lewat fetch lalu simpan dari blob.
+export async function downloadProtectedFile(
+  path: string,
+  filename: string,
+): Promise<void> {
+  if (!envConfig.apiBaseUrl)
+    throw new Error("NEXT_PUBLIC_API_BASE_URL belum dikonfigurasi.");
+  const token = getAccessToken();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${envConfig.apiBaseUrl}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
+    });
+    if (response.status === 401) handleSessionExpired();
+    if (!response.ok)
+      throw new ApiError(
+        response.status,
+        `HTTP_${response.status}`,
+        fallbackMessage(response.status),
+      );
+    const url = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw new ApiError(
+        0,
+        "request_timeout",
+        "Server belum merespons. Coba lagi sebentar lagi.",
+      );
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Ambil SEMUA halaman sebuah daftar (per_page maks 100 di backend). Dipakai

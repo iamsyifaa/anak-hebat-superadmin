@@ -8,6 +8,7 @@ import {
   HiOutlineUsers,
   HiOutlineSparkles,
   HiOutlineBanknotes,
+  HiOutlineAcademicCap,
   HiOutlineArrowRightOnRectangle,
 } from "react-icons/hi2";
 
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: HiOutlineSquares2X2 },
   { label: "Sekolah", href: "/schools", icon: HiOutlineBuildingLibrary },
   { label: "Kepsek", href: "/accounts", icon: HiOutlineUsers },
+  { label: "Siswa", href: "/students", icon: HiOutlineAcademicCap },
   { label: "Premium", href: "/premium", icon: HiOutlineSparkles },
   { label: "Bayar", href: "/payments", icon: HiOutlineBanknotes },
 ];
