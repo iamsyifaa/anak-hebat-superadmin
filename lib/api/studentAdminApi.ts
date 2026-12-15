@@ -2,6 +2,9 @@ import { apiRequest, ApiError, downloadProtectedFile } from "@/lib/api/client";
 import { envConfig } from "@/lib/config/envConfig";
 import { asRec, pick, toList, toNum, toStr, type Rec } from "@/lib/api/mappers";
 import type {
+  AdminPremiumSources,
+  AdminStudent,
+  AdminStudentFilters,
   CreateStudentInput,
   ImportCommitResult,
   ImportPreview,
@@ -11,7 +14,7 @@ import type {
 // Endpoint (Super Admin dan Guru; semua-atau-tidak-sama-sekali):
 //   POST /students                     {rombel_id, name, nisn, gender} -> 201
 //   GET  /student-imports/template     unduh .xlsx
-//   POST /student-imports/preview      multipart: file (.xlsx, maks 4 MB, 200 baris), rombel_id
+//   POST /student-imports/preview      multipart: file (.xlsx, maks 4 MB; batas baris dibaca dari pesan galat 422), rombel_id
 //   POST /student-imports/commit       multipart yang sama
 // Operasi menulis TIDAK boleh di-retry otomatis.
 export const IMPORT_MAX_BYTES = 4 * 1024 * 1024;
@@ -55,16 +58,27 @@ const mapRowError = (raw: Rec): ImportRowError => ({
   message: toStr(pick(raw, "message", "reason", "error")),
 });
 
-// Kesalahan dari errors[] (utama). Sebelum FEAT-ADMIN-002b, preview hanya
-// punya field lama invalid_rows; dipakai sebagai cadangan.
+// Kesalahan dari errors[] (utama; setelah FEAT-ADMIN-002b). Sebelum itu,
+// preview hanya punya invalid_rows: item {row, errors: {field: [pesan]},
+// codes?: {field: kode}}. Satu baris tabel dibuat per kolom dan per pesan.
 const mapErrors = (rec: Rec): ImportRowError[] => {
   const errors = toList(rec.errors).map(mapRowError);
   if (errors.length > 0) return errors;
-  return toList(rec.invalid_rows).map((row) => {
-    const mapped = mapRowError(row);
-    if (mapped.message) return mapped;
-    const nested = Array.isArray(row.errors) ? row.errors.map(String) : [];
-    return { ...mapped, message: nested.join("; ") };
+  return toList(rec.invalid_rows).flatMap((row): ImportRowError[] => {
+    const row_ = toNum(pick(row, "row", "row_number", "line"));
+    const codes = asRec(row.codes);
+    const byField = asRec(row.errors);
+    const out: ImportRowError[] = [];
+    Object.entries(byField).forEach(([field, value]) => {
+      const messages = Array.isArray(value) ? value.map(String) : [String(value)];
+      messages.forEach((message) =>
+        out.push({ row: row_, field, code: toStr(codes[field]), message }),
+      );
+    });
+    if (out.length > 0) return out;
+    // Bentuk tak dikenal: tampilkan apa adanya, jangan dibuang.
+    const flat = Array.isArray(row.errors) ? row.errors.map(String).join("; ") : "";
+    return [{ ...mapRowError(row), message: flat || mapRowError(row).message }];
   });
 };
 
@@ -135,20 +149,78 @@ export const codeMessage = (code: string, fallback: string): string =>
 export const studentErrorMessage = (error: unknown): string => {
   if (error instanceof ApiError) {
     const mapped = CODE_MESSAGE[error.code];
-    if (mapped) return mapped;
-    // 422 ditampilkan apa adanya (pesan dari backend), lengkap dengan detail.
-    const details = Array.isArray(error.details)
-      ? (error.details as unknown[])
-          .map((item) => {
-            const rec = asRec(item);
-            const reason = toStr(rec.reason);
-            return reason ? `${toStr(rec.field)}: ${reason}`.replace(/^: /, "") : "";
-          })
-          .filter(Boolean)
-      : [];
-    return details.length
-      ? `${error.message} (${details.join("; ")})`
-      : error.message;
+    // 422 ditampilkan apa adanya: client API sudah memasukkan details ke pesan.
+    return mapped ?? error.message;
   }
   return error instanceof Error ? error.message : "Terjadi kesalahan.";
+};
+
+// ---------------------------------------------------------------------------
+// Daftar siswa lintas sekolah (Super Admin, hanya baca; FEAT-ADMIN-004).
+//   GET /students?school_id&rombel_id&q&premium&page&per_page
+// Filter digabung AND. Sebelum FEAT-ADMIN-004 digabung ke BE uji, parameter
+// itu diabaikan dan item tidak memuat premium_sources dan rombel.
+const toIso = (value: unknown): string | null => {
+  const text = toStr(value);
+  return text ? text : null;
+};
+
+const mapSources = (value: unknown): AdminPremiumSources | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const rec = value as Rec;
+  return {
+    student: toIso(rec.student),
+    rombel: toIso(rec.rombel),
+    school: toIso(rec.school),
+  };
+};
+
+const mapAdminStudent = (raw: Rec): AdminStudent => {
+  const school = asRec(raw.school);
+  const rombel = raw.rombel ? asRec(raw.rombel) : null;
+  return {
+    id: toStr(raw.id),
+    name: toStr(pick(raw, "fullname", "name")),
+    nisn: toStr(raw.nisn),
+    status: toStr(raw.status),
+    schoolId: toStr(school.id),
+    schoolName: toStr(school.name),
+    isPremium: raw.is_premium === true,
+    premiumUntil: toIso(raw.premium_until),
+    premiumSources: mapSources(raw.premium_sources),
+    rombel: rombel
+      ? {
+          id: toStr(rombel.id),
+          name: toStr(rombel.name),
+          gradeLevel: toStr(rombel.grade_level),
+          academicYearId: toStr(rombel.academic_year_id),
+        }
+      : null,
+    qrRegeneratedAt:
+      "qr_regenerated_at" in raw ? toIso(raw.qr_regenerated_at) : undefined,
+  };
+};
+
+export const MIN_SEARCH_LENGTH = 2;
+
+export const getAdminStudentsApi = async (
+  filters: AdminStudentFilters,
+  page: number,
+  perPage: number,
+): Promise<{ students: AdminStudent[]; total: number }> => {
+  guardMock();
+  const q = filters.q.trim();
+  const { data, meta } = await apiRequest<unknown>("/students", {
+    query: {
+      page,
+      per_page: perPage,
+      school_id: filters.schoolId,
+      rombel_id: filters.rombelId,
+      // Pencarian < 2 karakter tidak dikirim.
+      q: q.length >= MIN_SEARCH_LENGTH ? q : undefined,
+      premium: filters.premium,
+    },
+  });
+  const students = toList(data).map(mapAdminStudent);
+  return { students, total: meta?.total ?? students.length };
 };

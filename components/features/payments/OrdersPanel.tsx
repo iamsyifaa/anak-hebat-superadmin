@@ -117,7 +117,13 @@ function OrdersPanel() {
       cell: (row: AdminPremiumOrder) => (
         <div>
           <p className="font-semibold">{row.studentName || "-"}</p>
-          <p className="text-xs text-slate-400">ID {row.studentId || "-"}</p>
+          <p className="text-xs text-slate-400">
+            ID {row.studentId || "-"}
+            {row.studentNisn ? ` · NISN ${row.studentNisn}` : ""}
+          </p>
+          {row.schoolName && (
+            <p className="text-xs text-slate-400">{row.schoolName}</p>
+          )}
         </div>
       ),
       minWidth: "170px",
@@ -176,8 +182,12 @@ function OrdersPanel() {
     },
   ];
 
+  // Filter student_id, school_id, plan_id memakai id angka (kontrak).
+  const studentIdInvalid =
+    draft.studentId.trim() !== "" && !/^\d+$/.test(draft.studentId.trim());
   const apply = () => {
-    setApplied(draft);
+    if (studentIdInvalid) return;
+    setApplied({ ...draft, studentId: draft.studentId.trim() });
     setPage(1);
   };
   const reset = () => {
@@ -224,8 +234,9 @@ function OrdersPanel() {
         <TextInput
           id="order-student"
           name="student_id"
-          label="ID siswa"
+          label="ID siswa (angka)"
           required={false}
+          hint={studentIdInvalid ? "ID siswa harus berupa angka." : undefined}
           value={draft.studentId}
           onChange={(event) => setDraft({ ...draft, studentId: event.target.value })}
         />
@@ -249,7 +260,12 @@ function OrdersPanel() {
         />
       </div>
       <div className="flex gap-3">
-        <PrimaryButton label="Terapkan Filter" fullWidth={false} onClick={apply} />
+        <PrimaryButton
+          label="Terapkan Filter"
+          fullWidth={false}
+          disabled={studentIdInvalid}
+          onClick={apply}
+        />
         <div className="w-32">
           <OutlineButton label="Reset" onClick={reset} />
         </div>

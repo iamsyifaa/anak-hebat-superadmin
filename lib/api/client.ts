@@ -79,6 +79,23 @@ const firstDetailMessage = (details: unknown): string | null => {
   return null;
 };
 
+// Kontrak 422 (Contract bagian 9): details berbentuk [{ field, reason }].
+// Ditampilkan apa adanya (maks 5 butir) setelah pesan utama.
+const listedDetails = (details: unknown): string | null => {
+  if (!Array.isArray(details)) return null;
+  const parts = details
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const { field, reason } = item as { field?: unknown; reason?: unknown };
+      if (typeof reason !== "string" || !reason) return null;
+      return typeof field === "string" && field ? `${field}: ${reason}` : reason;
+    })
+    .filter((part): part is string => Boolean(part));
+  if (parts.length === 0) return null;
+  const shown = parts.slice(0, 5).join("; ");
+  return parts.length > 5 ? `${shown}; dan ${parts.length - 5} lainnya` : shown;
+};
+
 const fallbackMessage = (status: number) => {
   if (status === 401) return "Sesi berakhir. Silakan masuk kembali.";
   if (status === 403) return "Kamu tidak punya akses untuk tindakan ini.";
@@ -183,13 +200,16 @@ export async function apiRequest<T>(
       message?: string;
       details?: unknown;
     } | null;
-    const message =
+    const baseMessage =
       (response.status === 422
         ? firstDetailMessage(errorBody?.details)
         : null) ??
       errorBody?.message ??
       (typeof json?.message === "string" ? json.message : null) ??
       fallbackMessage(response.status);
+    const listed =
+      response.status === 422 ? listedDetails(errorBody?.details) : null;
+    const message = listed ? `${baseMessage} (${listed})` : baseMessage;
     throw new ApiError(
       response.status,
       errorBody?.code ?? `HTTP_${response.status}`,

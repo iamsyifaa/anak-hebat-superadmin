@@ -18,6 +18,8 @@ export interface AdminPremiumOrder {
   status: PremiumOrderStatus;
   studentId: string;
   studentName: string;
+  studentNisn: string;
+  schoolName: string;
   gateway: string;
   gatewayOrderId: string;
   createdAt: string;

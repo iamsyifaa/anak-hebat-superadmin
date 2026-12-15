@@ -13,11 +13,15 @@ import OutlineButton from "@/components/ui/Button/OutlineButton";
 import PrimaryButton from "@/components/ui/Button/PrimaryButton";
 import ErrorAlert from "@/components/ui/Alert/ErrorAlert";
 import { formatJakartaDate } from "@/lib/utils/premiumDate";
+import AdminStudentList from "@/components/features/students/AdminStudentList";
+import type { AdminStudent } from "@/lib/types/studentAdminType";
 import PremiumUntilForm from "./PremiumUntilForm";
 
 // Premium tingkat siswa, satu atau banyak sekaligus (maks 200 per permintaan,
 // atomik: satu id tidak ada = 422 dan tidak ada yang berubah). Siswa dipilih
-// lewat ID karena belum ada kontrak daftar siswa untuk Super Admin.
+// dari daftar lintas sekolah (FE-ADMIN-001; filter sekolah, kelas, pencarian,
+// Premium). Input ID dipertahankan sebagai jalur cadangan (tautan dari daftar
+// pesanan, dan selama backend uji belum memuat FEAT-ADMIN-004).
 interface Props {
   // ID awal (mis. dari daftar pesanan); hanya angka yang dipakai.
   initialIds?: string;
@@ -25,6 +29,9 @@ interface Props {
 
 function StudentPremiumPanel({ initialIds = "" }: Props) {
   const [raw, setRaw] = useState(initialIds);
+  // Pilihan dari daftar: id -> nama. Bertahan saat pindah halaman atau filter.
+  const [picked, setPicked] = useState<Map<string, string>>(new Map());
+  const [refreshKey, setRefreshKey] = useState(0);
   const [modal, setModal] = useState<"edit" | "revoke" | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,14 +39,36 @@ function StudentPremiumPanel({ initialIds = "" }: Props) {
 
   const { ids, invalid } = useMemo(() => {
     const tokens = raw.split(/[\s,;]+/).filter(Boolean);
-    const valid = new Set<number>();
+    // Gabungan pilihan daftar dan ID yang diketik, tanpa duplikat.
+    const valid = new Set<number>([...picked.keys()].map(Number));
     const bad: string[] = [];
     tokens.forEach((token) => {
       if (/^\d+$/.test(token)) valid.add(Number(token));
       else bad.push(token);
     });
     return { ids: [...valid], invalid: bad };
-  }, [raw]);
+  }, [raw, picked]);
+
+  const toggle = (student: AdminStudent) => {
+    setResult(null);
+    setPicked((current) => {
+      const next = new Map(current);
+      if (next.has(student.id)) next.delete(student.id);
+      else next.set(student.id, student.name);
+      return next;
+    });
+  };
+  const selectMany = (students: AdminStudent[]) => {
+    setResult(null);
+    setPicked((current) => {
+      const next = new Map(current);
+      for (const student of students) {
+        if (next.size >= BULK_MAX) break;
+        next.set(student.id, student.name);
+      }
+      return next;
+    });
+  };
 
   const problem =
     invalid.length > 0
@@ -68,6 +97,9 @@ function StudentPremiumPanel({ initialIds = "" }: Props) {
         );
       }
       setModal(null);
+      // Pilihan sudah terpakai; muat ulang daftar supaya status Premium baru tampil.
+      setPicked(new Map());
+      setRefreshKey((value) => value + 1);
     } catch (err) {
       setError(getErrorMessage(err, "Gagal menyimpan premium siswa."));
       setModal((current) => (current === "revoke" ? null : current));
@@ -78,12 +110,39 @@ function StudentPremiumPanel({ initialIds = "" }: Props) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <label
-          htmlFor="premium-student-ids"
-          className="block text-[10px] font-black uppercase tracking-wider text-[#203A5B] sm:text-xs"
-        >
-          ID siswa (1 sampai {BULK_MAX})
+      <AdminStudentList
+        refreshKey={refreshKey}
+        selection={{
+          selectedIds: new Set(picked.keys()),
+          max: BULK_MAX,
+          onToggle: toggle,
+          onSelectMany: selectMany,
+        }}
+      />
+
+      {picked.size > 0 && (
+        <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
+          <p>
+            Dipilih dari daftar ({picked.size}):{" "}
+            {[...picked.values()].slice(0, 5).join(", ")}
+            {picked.size > 5 ? `, dan ${picked.size - 5} lainnya` : ""}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPicked(new Map())}
+            className="mt-1 font-black text-[#203A5B] underline"
+          >
+            Kosongkan pilihan
+          </button>
+        </div>
+      )}
+
+      <details open={initialIds !== ""} className="rounded-xl border border-slate-200 px-3 py-2">
+        <summary className="cursor-pointer text-xs font-black uppercase tracking-wider text-[#203A5B]">
+          Tambah lewat ID siswa (cadangan)
+        </summary>
+        <label htmlFor="premium-student-ids" className="sr-only">
+          ID siswa
         </label>
         <textarea
           id="premium-student-ids"
@@ -92,16 +151,16 @@ function StudentPremiumPanel({ initialIds = "" }: Props) {
             setRaw(event.target.value);
             setResult(null);
           }}
-          rows={4}
+          rows={3}
           placeholder="Pisahkan dengan koma, spasi, atau baris baru. Contoh: 101, 102, 103"
-          className="mt-1.5 w-full rounded-xl border-2 border-slate-200 bg-white px-3.5 py-3 text-sm font-semibold text-[#203A5B] outline-none transition-all placeholder:text-slate-400 focus:border-[#203A5B] focus:ring-4 focus:ring-[#203A5B]/20"
+          className="mt-2 w-full rounded-xl border-2 border-slate-200 bg-white px-3.5 py-3 text-sm font-semibold text-[#203A5B] outline-none transition-all placeholder:text-slate-400 focus:border-[#203A5B] focus:ring-4 focus:ring-[#203A5B]/20"
         />
-        <p
-          className={`mt-1.5 text-xs font-semibold ${problem ? "text-rose-600" : "text-slate-500"}`}
-        >
-          {problem ?? `${ids.length} siswa dipilih.`}
-        </p>
-      </div>
+      </details>
+      <p
+        className={`text-xs font-semibold ${problem ? "text-rose-600" : "text-slate-500"}`}
+      >
+        {problem ?? `Total ${ids.length} siswa akan diubah (1 sampai ${BULK_MAX}).`}
+      </p>
 
       {error && modal === null && (
         <ErrorAlert message={error} onClose={() => setError(null)} />

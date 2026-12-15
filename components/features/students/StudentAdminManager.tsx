@@ -4,20 +4,22 @@ import { useState } from "react";
 import MainCard from "@/components/ui/Card/MainCard";
 import AddStudentForm from "./AddStudentForm";
 import ImportPanel from "./ImportPanel";
+import AdminStudentList from "./AdminStudentList";
 
 const TABS = [
+  { id: "list", label: "Daftar Siswa" },
   { id: "add", label: "Tambah Siswa" },
   { id: "import", label: "Import Siswa" },
 ] as const;
 
 function StudentAdminManager() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("add");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("list");
 
   return (
     <MainCard>
       <div className="space-y-5">
         <p className="text-sm font-semibold text-slate-500">
-          Super Admin hanya bisa menambah dan mengimpor siswa. Mengubah data,
+          Super Admin bisa melihat daftar siswa, menambah, dan mengimpor siswa. Mengubah data,
           memindah kelas, menonaktifkan, meluluskan, dan mereset password
           dilakukan oleh guru.
         </p>
@@ -37,7 +39,9 @@ function StudentAdminManager() {
             </button>
           ))}
         </div>
-        {tab === "add" ? <AddStudentForm /> : <ImportPanel />}
+        {tab === "list" && <AdminStudentList />}
+        {tab === "add" && <AddStudentForm />}
+        {tab === "import" && <ImportPanel />}
       </div>
     </MainCard>
   );

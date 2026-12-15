@@ -50,7 +50,10 @@ const mapOrder = (raw: Rec): AdminPremiumOrder => {
     amountIdr: toNum(raw.amount_idr),
     status: STATUSES.includes(status) ? status : "pending",
     studentId: toStr(pick(student, "id") ?? raw.student_id),
-    studentName: toStr(pick(student, "fullname", "name")),
+    // Kontrak: student = {id, name, nisn, school: {id, name}}.
+    studentName: toStr(pick(student, "name", "fullname")),
+    studentNisn: toStr(student.nisn),
+    schoolName: toStr(asRec(student.school).name),
     gateway: toStr(raw.gateway),
     gatewayOrderId: toStr(raw.gateway_order_id),
     createdAt: toStr(raw.created_at),
