@@ -149,6 +149,15 @@ export const codeMessage = (code: string, fallback: string): string =>
 export const studentErrorMessage = (error: unknown): string => {
   if (error instanceof ApiError) {
     const mapped = CODE_MESSAGE[error.code];
+    if (error.code === "import_header_invalid" && mapped) {
+      // details memuat kolom yang hilang; tampilkan agar mudah diperbaiki.
+      const missing = Array.isArray(error.details)
+        ? (error.details as unknown[])
+            .map((item) => toStr(asRec(item).reason) || toStr(asRec(item).message))
+            .filter(Boolean)
+        : [];
+      return missing.length ? `${mapped} (${missing.join("; ")})` : mapped;
+    }
     // 422 ditampilkan apa adanya: client API sudah memasukkan details ke pesan.
     return mapped ?? error.message;
   }
