@@ -21,3 +21,71 @@ h4,
 .font-heading {
   font-family: "Fredoka", "Nunito", sans-serif;
 }
+
+/* ===== Cetak kartu QR siswa (A4 landscape, 4 kartu per lembar) =====
+   Komponen: components/features/students/QrPrintModal.tsx. Modal dirender lewat
+   portal di <body> dengan class .qr-print-root. Satu .qr-sheet = satu lembar A4
+   landscape berisi grid 2 x 2 kartu 148,5 x 104,5 mm. Tinggi lembar 209 mm (bukan
+   210) agar pembulatan tidak memunculkan halaman kosong tambahan. */
+@page {
+  size: A4 landscape;
+  margin: 0;
+}
+
+.qr-sheet {
+  width: 297mm;
+  height: 209mm;
+  display: grid;
+  grid-template-columns: 148.5mm 148.5mm;
+  grid-template-rows: 104.5mm 104.5mm;
+  background: #ffffff;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Garis potong putus-putus di antara kartu (tidak di tepi kertas). */
+.qr-sheet > .qr-card:nth-child(odd) {
+  border-right: 0.3mm dashed #6b7280;
+}
+
+.qr-sheet > .qr-card:nth-child(-n + 2) {
+  border-bottom: 0.3mm dashed #6b7280;
+}
+
+/* Pratinjau di layar: lembar diperkecil, pembungkus menyesuaikan ukurannya. */
+@media screen {
+  .qr-sheet-wrap {
+    width: calc(297mm * 0.5);
+    height: calc(209mm * 0.5);
+    box-shadow: 0 8px 24px rgba(35, 40, 82, 0.15);
+  }
+
+  .qr-sheet {
+    transform: scale(0.5);
+    transform-origin: top left;
+  }
+}
+
+@media print {
+  body > *:not(.qr-print-root) {
+    display: none !important;
+  }
+
+  .qr-sheet-wrap {
+    width: auto !important;
+    height: auto !important;
+    box-shadow: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .qr-sheet-wrap:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .qr-sheet {
+    transform: none !important;
+  }
+}

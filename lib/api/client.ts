@@ -116,6 +116,9 @@ interface RequestOptions {
   query?: Record<string, string | number | undefined | null>;
   // Token eksplisit, dipakai tepat setelah login sebelum token disimpan.
   token?: string;
+  // Batas waktu khusus untuk permintaan yang lama diproses server (bawaan 20
+  // detik): kartu QR sekelas dan import siswa memakai 60 detik.
+  timeoutMs?: number;
   // false untuk endpoint login: 401 di sana artinya kredensial salah,
   // bukan sesi habis.
   redirectOn401?: boolean;
@@ -133,6 +136,7 @@ export async function apiRequest<T>(
     query,
     token,
     redirectOn401 = true,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   }: RequestOptions = {},
 ): Promise<ApiResult<T>> {
   if (!envConfig.apiBaseUrl)
@@ -151,7 +155,7 @@ export async function apiRequest<T>(
   // Content-Type beserta boundary-nya; jangan di-JSON.stringify.
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetch(url, {

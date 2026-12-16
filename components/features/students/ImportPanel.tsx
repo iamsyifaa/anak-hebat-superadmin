@@ -17,6 +17,7 @@ import type {
 import PrimaryButton from "@/components/ui/Button/PrimaryButton";
 import OutlineButton from "@/components/ui/Button/OutlineButton";
 import ErrorAlert from "@/components/ui/Alert/ErrorAlert";
+import { isUncertainFailure } from "@/lib/api/qrCardApi";
 import RombelPicker from "./RombelPicker";
 
 // Kunci yang mengikat hasil Preview ke berkas dan kelas yang dipilih. Bila
@@ -95,6 +96,10 @@ function ImportPanel() {
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0] ?? null;
+    // Kosongkan input supaya berkas hasil perbaikan dengan nama yang sama bisa
+    // dipilih lagi (tanpa ini, memilih berkas bernama sama tidak memicu apa-apa).
+    // Nama berkas yang dipilih ditampilkan terpisah di bawah.
+    event.target.value = "";
     setResult(null);
     setPreview(null);
     if (!picked) {
@@ -105,13 +110,11 @@ function ImportPanel() {
     if (!/\.xlsx$/i.test(picked.name)) {
       setFile(null);
       setFileError("Berkas harus berformat .xlsx (bukan .xls atau .csv).");
-      if (fileRef.current) fileRef.current.value = "";
       return;
     }
     if (picked.size > IMPORT_MAX_BYTES) {
       setFile(null);
       setFileError("Ukuran berkas maksimal 4 MB.");
-      if (fileRef.current) fileRef.current.value = "";
       return;
     }
     setFileError(null);
@@ -129,7 +132,19 @@ function ImportPanel() {
   const doCommit = () =>
     run("commit", async () => {
       if (!file || !rombelId || !canCommit) return;
-      setResult(await commitImportApi(file, rombelId));
+      try {
+        setResult(await commitImportApi(file, rombelId));
+      } catch (err) {
+        if (isUncertainFailure(err)) {
+          // Respons hilang: siswa mungkin sudah tersimpan. Jangan diulang.
+          setPreview(null);
+          setError(
+            "Hasil Commit tidak pasti: respons tidak diterima, tetapi siswa mungkin sudah tersimpan. Jangan ulangi dulu; periksa tab Daftar Siswa pada kelas ini, lalu Preview ulang bila memang belum ada.",
+          );
+          return;
+        }
+        throw err;
+      }
     });
 
   const ready = Boolean(file && rombelId);
@@ -172,6 +187,11 @@ function ImportPanel() {
           onChange={handleFile}
           className="block w-full text-xs font-semibold text-[#203A5B] file:mr-3 file:rounded-xl file:border-0 file:bg-[#203A5B] file:px-4 file:py-2.5 file:text-xs file:font-black file:text-white hover:file:bg-[#162d47]"
         />
+        {file && (
+          <p className="text-xs font-semibold text-slate-600">
+            Berkas dipilih: <span className="font-black">{file.name}</span>
+          </p>
+        )}
         {fileError && (
           <p className="text-xs font-bold text-red-600">{fileError}</p>
         )}

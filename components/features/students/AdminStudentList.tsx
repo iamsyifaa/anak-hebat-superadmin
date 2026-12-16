@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import DataTable from "react-data-table-component";
 import { getErrorMessage } from "@/lib/api/client";
 import { getSchoolOptionsApi, getSchoolRombelsApi } from "@/lib/api/premiumApi";
@@ -34,6 +34,8 @@ interface Props {
   selection?: StudentSelection;
   // Naik setiap kali data di luar daftar berubah (mis. premium baru disimpan).
   refreshKey?: number;
+  // Kolom "Aksi" per baris (mis. Buat kartu di tab Kartu QR).
+  renderAction?: (student: AdminStudent) => ReactNode;
 }
 
 const EMPTY: AdminStudentFilters = {
@@ -77,7 +79,7 @@ interface Result {
   error: string | null;
 }
 
-function AdminStudentList({ selection, refreshKey = 0 }: Props) {
+function AdminStudentList({ selection, refreshKey = 0, renderAction }: Props) {
   const [filters, setFilters] = useState<AdminStudentFilters>(EMPTY);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
@@ -283,6 +285,15 @@ function AdminStudentList({ selection, refreshKey = 0 }: Props) {
           <span className="text-xs text-slate-500">Belum dibuat</span>
         ),
     },
+    ...(renderAction
+      ? [
+          {
+            name: "Aksi",
+            minWidth: "150px",
+            cell: (row: AdminStudent) => renderAction(row),
+          },
+        ]
+      : []),
   ];
 
   return (

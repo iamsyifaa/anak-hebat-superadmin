@@ -6,6 +6,11 @@ export interface PremiumRombel {
   gradeLevel: string;
   academicYearId: string;
   premiumUntil: string | null;
+  // Dari FEAT-ADMIN-003 (ada di BE uji). undefined = field tidak ada.
+  studentCount?: number;
+  qrPendingCount?: number;
+  // Nama wali kelas (guru dengan penempatan aktif); kosong bila tidak terbaca.
+  waliKelas?: string[];
 }
 
 export interface StudentPremiumResult {

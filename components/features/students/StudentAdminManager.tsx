@@ -5,11 +5,13 @@ import MainCard from "@/components/ui/Card/MainCard";
 import AddStudentForm from "./AddStudentForm";
 import ImportPanel from "./ImportPanel";
 import AdminStudentList from "./AdminStudentList";
+import QrCardsPanel from "./QrCardsPanel";
 
 const TABS = [
   { id: "list", label: "Daftar Siswa" },
   { id: "add", label: "Tambah Siswa" },
   { id: "import", label: "Import Siswa" },
+  { id: "cards", label: "Kartu QR" },
 ] as const;
 
 function StudentAdminManager() {
@@ -19,7 +21,7 @@ function StudentAdminManager() {
     <MainCard>
       <div className="space-y-5">
         <p className="text-sm font-semibold text-slate-500">
-          Super Admin bisa melihat daftar siswa, menambah, dan mengimpor siswa. Mengubah data,
+          Super Admin bisa melihat daftar siswa, menambah, mengimpor siswa, dan membuat kartu QR. Mengubah data,
           memindah kelas, menonaktifkan, meluluskan, dan mereset password
           dilakukan oleh guru.
         </p>
@@ -42,6 +44,7 @@ function StudentAdminManager() {
         {tab === "list" && <AdminStudentList />}
         {tab === "add" && <AddStudentForm />}
         {tab === "import" && <ImportPanel />}
+        {tab === "cards" && <QrCardsPanel />}
       </div>
     </MainCard>
   );

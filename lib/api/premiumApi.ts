@@ -1,6 +1,6 @@
 import { apiRequest, ApiError, type ApiResult } from "@/lib/api/client";
 import { envConfig } from "@/lib/config/envConfig";
-import { asRec, pick, toList, toStr } from "@/lib/api/mappers";
+import { asRec, pick, toList, toNum, toStr } from "@/lib/api/mappers";
 import type {
   BulkPremiumResult,
   PremiumRombel,
@@ -71,6 +71,19 @@ export const getSchoolRombelsApi = async (
     gradeLevel: toStr(row.grade_level),
     academicYearId: toStr(row.academic_year_id),
     premiumUntil: toUntil(row.premium_until),
+    studentCount:
+      row.student_count === undefined ? undefined : toNum(row.student_count),
+    qrPendingCount:
+      row.qr_pending_count === undefined ? undefined : toNum(row.qr_pending_count),
+    // Bentuk item wali_kelas tidak tertulis di kontrak: baca nama bila ada,
+    // jangan menebak field lain.
+    waliKelas: Array.isArray(row.wali_kelas)
+      ? row.wali_kelas
+          .map((guru) =>
+            typeof guru === "string" ? guru : toStr(pick(guru, "name", "fullname")),
+          )
+          .filter(Boolean)
+      : undefined,
   }));
 };
 

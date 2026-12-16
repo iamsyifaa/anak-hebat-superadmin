@@ -18,6 +18,8 @@ import type {
 //   POST /student-imports/commit       multipart yang sama
 // Operasi menulis TIDAK boleh di-retry otomatis.
 export const IMPORT_MAX_BYTES = 4 * 1024 * 1024;
+// Preview dan commit bisa lebih lama dari batas bawaan 20 detik.
+export const IMPORT_TIMEOUT_MS = 60_000;
 
 const guardMock = () => {
   if (envConfig.useMockApi)
@@ -97,6 +99,7 @@ export const previewImportApi = async (
   const { data } = await apiRequest<unknown>("/student-imports/preview", {
     method: "POST",
     body: buildForm(file, rombelId),
+    timeoutMs: IMPORT_TIMEOUT_MS,
   });
   const rec = asRec(data);
   return {
@@ -117,6 +120,7 @@ export const commitImportApi = async (
   const { data } = await apiRequest<unknown>("/student-imports/commit", {
     method: "POST",
     body: buildForm(file, rombelId),
+    timeoutMs: IMPORT_TIMEOUT_MS,
   });
   const rec = asRec(data);
   return {
